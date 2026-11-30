@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 )
@@ -146,5 +147,54 @@ func TestMiddlewareUser(t *testing.T) {
 	w, _ := serve(g, httptest.NewRequest("GET", "/drop", nil))
 	if !strings.Contains(w.Header().Get("Location"), "user=u.1.sig") {
 		t.Fatalf("user token missing: %s", w.Header().Get("Location"))
+	}
+}
+
+func TestFailOpen(t *testing.T) {
+	var calls atomic.Int32
+	status := http.StatusBadGateway
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		calls.Add(1)
+		if !strings.HasPrefix(r.URL.Path, "/waitroom/key-") || !strings.HasSuffix(r.URL.Path, "/presale") {
+			t.Errorf("probe path %s", r.URL.Path)
+		}
+		w.WriteHeader(status)
+	}))
+	defer srv.Close()
+	let := 0
+	g := Guard{AppKey: "key-fo", Secret: []string{"s"}, Room: "presale", Host: srv.URL, FailOpen: true, OnFailOpen: func(*http.Request) { let++ }}
+	h := g.Middleware(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if FromContext(r.Context()) != nil {
+			t.Error("no pass expected")
+		}
+		w.WriteHeader(http.StatusTeapot)
+	}))
+	for _, m := range []string{http.MethodGet, http.MethodPost} {
+		rec := httptest.NewRecorder()
+		h.ServeHTTP(rec, httptest.NewRequest(m, "https://shop.example.com/drop", nil))
+		if rec.Code != http.StatusTeapot {
+			t.Fatalf("%s: got %d, want the page", m, rec.Code)
+		}
+	}
+	if calls.Load() != 1 || let != 2 {
+		t.Fatalf("calls %d, let %d", calls.Load(), let)
+	}
+
+	up := Guard{AppKey: "key-up", Secret: []string{"s"}, Room: "presale", Host: srv.URL, FailOpen: true}
+	status = http.StatusOK
+	if d := up.Decide(httptest.NewRequest(http.MethodGet, "https://shop.example.com/drop", nil)); d.Action != Redirect || d.FailOpen {
+		t.Fatalf("reachable: %+v", d)
+	}
+
+	hang := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		select {
+		case <-r.Context().Done():
+		case <-time.After(2 * time.Second):
+		}
+	}))
+	defer hang.Close()
+	slow := Guard{AppKey: "key-slow", Secret: []string{"s"}, Room: "presale", Host: hang.URL, FailOpen: true, FailOpenTimeout: 50 * time.Millisecond}
+	if d := slow.Decide(httptest.NewRequest(http.MethodGet, "https://shop.example.com/drop", nil)); d.Action != Allow || !d.FailOpen {
+		t.Fatalf("timeout: %+v", d)
 	}
 }

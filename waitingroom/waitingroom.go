@@ -21,10 +21,12 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"io"
 	"net/http"
 	"net/url"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 )
 
@@ -209,6 +211,17 @@ type Guard struct {
 	User func(*http.Request) string
 	// Now defaults to time.Now.
 	Now func() time.Time
+	// FailOpen lets visitors without a pass through when the waiting page
+	// does not answer within FailOpenTimeout (a timeout, a network error or
+	// a 5xx), instead of sending them to a page that will not load. One
+	// check per room is shared by all requests and reused for 15 seconds.
+	FailOpen bool
+	// FailOpenTimeout defaults to 1.5 seconds.
+	FailOpenTimeout time.Duration
+	// OnFailOpen, when set, is called for each request let through by FailOpen.
+	OnFailOpen func(*http.Request)
+	// HTTPClient makes the FailOpen check; defaults to http.DefaultClient.
+	HTTPClient *http.Client
 }
 
 // Action is what a Decision asks for.
@@ -229,6 +242,77 @@ type Decision struct {
 	Location string
 	Cookie   *http.Cookie
 	Pass     *Pass
+	// FailOpen is true when Action is Allow only because the waiting page
+	// could not be reached; Pass is then nil.
+	FailOpen bool
+}
+
+type probe struct {
+	done  chan struct{}
+	ok    bool
+	until time.Time
+}
+
+var (
+	probesMu sync.Mutex
+	probes   = map[string]*probe{}
+)
+
+// Reachable reports whether the room's waiting page answers:
+// GET <host>/waitroom/<key>/<room> within FailOpenTimeout and not a 5xx.
+// Concurrent calls share one request, and the answer is kept 15 seconds.
+func (g Guard) Reachable(ctx context.Context) bool {
+	host := strings.TrimRight(g.Host, "/")
+	if host == "" {
+		host = DefaultHost
+	}
+	target := host + "/waitroom/" + url.PathEscape(g.AppKey) + "/" + url.PathEscape(g.Room)
+	now := g.now()
+	probesMu.Lock()
+	p := probes[target]
+	if p != nil {
+		select {
+		case <-p.done:
+			if now.Before(p.until) {
+				probesMu.Unlock()
+				return p.ok
+			}
+			p = nil
+		default:
+			probesMu.Unlock()
+			<-p.done
+			return p.ok
+		}
+	}
+	if len(probes) > 256 {
+		probes = map[string]*probe{}
+	}
+	p = &probe{done: make(chan struct{})}
+	probes[target] = p
+	probesMu.Unlock()
+
+	timeout := g.FailOpenTimeout
+	if timeout <= 0 {
+		timeout = 1500 * time.Millisecond
+	}
+	client := g.HTTPClient
+	if client == nil {
+		client = http.DefaultClient
+	}
+	cctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), timeout)
+	defer cancel()
+	ok := false
+	if req, err := http.NewRequestWithContext(cctx, http.MethodGet, target, nil); err == nil {
+		req.Header.Set("Accept", "application/json")
+		if res, err := client.Do(req); err == nil {
+			_, _ = io.Copy(io.Discard, io.LimitReader(res.Body, 4096))
+			res.Body.Close()
+			ok = res.StatusCode < 500
+		}
+	}
+	p.ok, p.until = ok, g.now().Add(15*time.Second)
+	close(p.done)
+	return ok
 }
 
 func (g Guard) cookieName() string {
@@ -280,6 +364,12 @@ func (g Guard) Decide(r *http.Request) Decision {
 			return Decision{Action: Allow, Pass: p}
 		}
 	}
+	if g.FailOpen && !g.Reachable(r.Context()) {
+		if g.OnFailOpen != nil {
+			g.OnFailOpen(r)
+		}
+		return Decision{Action: Allow, FailOpen: true}
+	}
 	if r.Method != http.MethodGet && r.Method != http.MethodHead {
 		return Decision{Action: Deny}
 	}
@@ -294,7 +384,8 @@ func (g Guard) Decide(r *http.Request) Decision {
 
 type ctxKey struct{}
 
-// FromContext returns the pass Middleware let through, or nil.
+// FromContext returns the pass Middleware let through, or nil (also when
+// FailOpen let the visitor through without one).
 func FromContext(ctx context.Context) *Pass {
 	p, _ := ctx.Value(ctxKey{}).(*Pass)
 	return p

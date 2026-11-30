@@ -221,6 +221,10 @@ room := waitingroom.Guard{AppKey: os.Getenv("HIBIRA_APP_KEY"), Secret: []string{
 http.Handle("/drop/", room.Middleware(dropHandler))
 ```
 
+Set `FailOpen: true` to let visitors through when the waiting page can't be
+reached (1.5 s timeout, one check per room every 15 seconds), so a network
+problem between your visitors and Hibira never blocks your page.
+
 See [waitingroom](waitingroom/).
 
 ## Live Chat verified visitors
@@ -265,6 +269,6 @@ MIT
 
 ## 中文摘要
 
-Hibira 的 Go 套件都在這個 repo。核心模組 `github.com/hibira-io/go` 沒有外部相依（Go 1.21 以上），提供：發送事件與頻道查詢、私人 / presence 頻道授權與使用者登入（`net/http` handler，標準函式庫、chi、gorilla/mux 皆可用）、webhook 驗證、推播通知、Chat API。子套件 `stream` 把 LLM 的輸出即時串流到頻道，React / Vue 的 `useStream()` 直接接收；`approvals` 請人做決定；`waitingroom` 等候室；`livechat` 產生 Live Chat 已驗證訪客的簽章與 script 標籤。
+Hibira 的 Go 套件都在這個 repo。核心模組 `github.com/hibira-io/go` 沒有外部相依（Go 1.21 以上），提供：發送事件與頻道查詢、私人 / presence 頻道授權與使用者登入（`net/http` handler，標準函式庫、chi、gorilla/mux 皆可用）、webhook 驗證、推播通知、Chat API。子套件 `stream` 把 LLM 的輸出即時串流到頻道，React / Vue 的 `useStream()` 直接接收；`approvals` 請人做決定；`waitingroom` 等候室（`FailOpen` 可在等候頁連不上時直接放行）；`livechat` 產生 Live Chat 已驗證訪客的簽章與 script 標籤。
 
 Gin、Echo（v5）、Fiber（v3）各有獨立的 repo 與模組（hibira-io/gin、hibira-io/echo、hibira-io/fiber），提供頻道授權、使用者登入、webhook、Approvals callback 與等候室 middleware，callback 拿到的是框架自己的 context。核心用 `vX.Y.Z` tag 發布；框架模組在各自 repo 發布，需要新核心時先發布核心。
