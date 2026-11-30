@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.3.0
 
 - `waitingroom.Guard.FailOpen`: let visitors without a pass through when
   the waiting page doesn't answer within `FailOpenTimeout` (default 1.5 s;
