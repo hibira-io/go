@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- `waitingroom.Guard.FailOpen`: let visitors without a pass through when
+  the waiting page doesn't answer within `FailOpenTimeout` (default 1.5 s;
+  a timeout, network error or 5xx), instead of sending them to a page that
+  won't load. One check per room, shared and kept 15 seconds
+  (`Guard.Reachable`). `Decision.FailOpen` and `OnFailOpen` report it.
+
 - The Gin, Echo and Fiber modules moved to their own repositories before
   their first release: [hibira-io/gin](https://github.com/hibira-io/gin),
   [hibira-io/echo](https://github.com/hibira-io/echo) and
