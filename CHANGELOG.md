@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- Live Chat's widget script now loads from `https://api.hibira.io/live-chat/w/v1.js`, Live Chat's new address. The old `https://chat.hibira.io/w/v1.js` keeps working; sites with a Content Security Policy should allow `https://api.hibira.io`.
+- `approvals.Wait`: when the deadline passes during a request, it returns the last pending approval with the context's error instead of nil.
+
 ## 0.3.0
 
 - `waitingroom.Guard.FailOpen`: let visitors without a pass through when

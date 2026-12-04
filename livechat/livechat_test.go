@@ -28,7 +28,7 @@ func TestSnippet(t *testing.T) {
 		t.Fatal(err)
 	}
 	h, _ := UserHash("secret", "42")
-	for _, want := range []string{`src="https://chat.hibira.io/w/v1.js"`, `data-workspace="ws_1"`, `data-user-id="42"`, `data-user-hash="` + h + `"`, `data-user-name="Ann &#34;A&#34; &lt;b&gt;"`, ` async></script>`} {
+	for _, want := range []string{`src="https://api.hibira.io/live-chat/w/v1.js"`, `data-workspace="ws_1"`, `data-user-id="42"`, `data-user-hash="` + h + `"`, `data-user-name="Ann &#34;A&#34; &lt;b&gt;"`, ` async></script>`} {
 		if !strings.Contains(string(s), want) {
 			t.Fatalf("%s missing %s", s, want)
 		}
