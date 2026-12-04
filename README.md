@@ -23,7 +23,7 @@ framework you use.
 | [`github.com/hibira-io/go/stream`](stream/) | Stream an LLM's output to a channel as it is written, for `useStream()` in React and Vue. |
 | [`github.com/hibira-io/go/approvals`](approvals/) | Ask a person for a decision from a server, job or agent with [Hibira Approvals](https://hibira.io/approvals), wait for the answer and verify decision callbacks. |
 | [`github.com/hibira-io/go/waitingroom`](waitingroom/) | Check [waiting room](https://hibira.io/waiting-room) passes and put the queue in front of any `net/http` handler. |
-| [`github.com/hibira-io/go/livechat`](livechat/) | Verified visitors for the [Hibira Live Chat](https://chat.hibira.io) widget. |
+| [`github.com/hibira-io/go/livechat`](livechat/) | Verified visitors for the [Hibira Live Chat](https://hibira.io/live-chat) widget. |
 | [`github.com/hibira-io/gin`](https://github.com/hibira-io/gin) | Gin handlers and middleware for all of the above. |
 | [`github.com/hibira-io/echo`](https://github.com/hibira-io/echo) | Echo v5 handlers and middleware. |
 | [`github.com/hibira-io/fiber`](https://github.com/hibira-io/fiber) | Fiber v3 handlers and middleware. |

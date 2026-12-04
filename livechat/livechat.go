@@ -1,12 +1,12 @@
 // Package livechat holds server helpers for Hibira Live Chat
-// (https://chat.hibira.io).
+// (https://hibira.io/live-chat).
 //
 // Verified visitors: sign the signed-in user's ID with the workspace's
 // identity secret (Live Chat › Settings › Widget › Verified visitors) and put
 // it on the widget's script tag, so the chat shows who they are and nobody
 // can pretend to be them.
 //
-//	<script src="https://chat.hibira.io/w/v1.js" data-workspace="..."
+//	<script src="https://api.hibira.io/live-chat/w/v1.js" data-workspace="..."
 //	        data-user-id="{{.User.ID}}" data-user-hash="{{.UserHash}}"
 //	        data-user-name="{{.User.Name}}" data-user-email="{{.User.Email}}" async></script>
 //
@@ -23,7 +23,7 @@ import (
 )
 
 // WidgetScript is the Live Chat widget script.
-const WidgetScript = "https://chat.hibira.io/w/v1.js"
+const WidgetScript = "https://api.hibira.io/live-chat/w/v1.js"
 
 // UserHash is hex(HMAC-SHA256(identitySecret, userID)), the widget's data-user-hash.
 func UserHash(identitySecret, userID string) (string, error) {

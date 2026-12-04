@@ -1,6 +1,6 @@
 # livechat
 
-Server helpers for [Hibira Live Chat](https://chat.hibira.io).
+Server helpers for [Hibira Live Chat](https://hibira.io/live-chat).
 
 Verified visitors: sign the signed-in user's ID with the workspace's identity
 secret (Live Chat › Settings › Widget › Verified visitors), so the chat shows
