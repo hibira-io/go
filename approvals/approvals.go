@@ -162,6 +162,7 @@ func (c *Client) Get(ctx context.Context, id string, wait time.Duration) (*Appro
 // Wait polls until the approval is no longer pending or ctx is done, and
 // returns it. Give ctx a deadline to stop waiting.
 func (c *Client) Wait(ctx context.Context, id string) (*Approval, error) {
+	var last *Approval
 	for {
 		wait := MaxWait
 		if d, ok := ctx.Deadline(); ok {
@@ -171,8 +172,14 @@ func (c *Client) Wait(ctx context.Context, id string) (*Approval, error) {
 		}
 		a, err := c.Get(ctx, id, wait)
 		if err != nil {
+			// The deadline can pass during a request: hand back the last
+			// answer seen, still pending, with the context's error.
+			if a == nil && last != nil && ctx.Err() != nil {
+				return last, ctx.Err()
+			}
 			return a, err
 		}
+		last = a
 		if !a.Pending() {
 			return a, nil
 		}
