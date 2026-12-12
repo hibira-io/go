@@ -23,6 +23,7 @@ framework you use.
 | [`github.com/hibira-io/go/stream`](stream/) | Stream an LLM's output to a channel as it is written, for `useStream()` in React and Vue. |
 | [`github.com/hibira-io/go/approvals`](approvals/) | Ask a person for a decision from a server, job or agent with [Hibira Approvals](https://hibira.io/approvals), wait for the answer and verify decision callbacks. |
 | [`github.com/hibira-io/go/waitingroom`](waitingroom/) | Check [waiting room](https://hibira.io/waiting-room) passes and put the queue in front of any `net/http` handler. |
+| [`github.com/hibira-io/go/localchat`](localchat/) | Preview: chat stored in your own database (SQLite, PostgreSQL, MySQL) with hint-only realtime, for [`@hibira-io/chat-ui`](https://github.com/hibira-io/chat-ui). |
 | [`github.com/hibira-io/go/livechat`](livechat/) | Verified visitors for the [Hibira Live Chat](https://hibira.io/live-chat) widget. |
 | [`github.com/hibira-io/gin`](https://github.com/hibira-io/gin) | Gin handlers and middleware for all of the above. |
 | [`github.com/hibira-io/echo`](https://github.com/hibira-io/echo) | Echo v5 handlers and middleware. |
@@ -200,6 +201,19 @@ client.UserConversations(ctx, "cust_7", 20, "") // latest first, each with Unrea
 Also `GetConversation`, `DeleteConversation`, `AddMembers`, `RemoveMember`,
 `SystemMessage`, `Typing`, `NewChatToken`, and `ChatRequest` for every other
 call (reactions, edits, search, moderation, translation).
+
+## Chat in your own database (Preview)
+
+[`localchat`](localchat/) keeps conversations and messages in your database
+and sends only "something changed" hints over Hibira, so you need no Chat
+API subscription and message text never leaves your infrastructure:
+
+```go
+svc, _ := localchat.New(localchat.Config{DB: db, Dialect: localchat.Postgres, Identity: currentChatUser})
+http.Handle("/api/chat/", http.StripPrefix("/api/chat", svc.Handler()))
+http.Handle("/broadcasting/auth", svc.ChannelAuthHandler(client))
+go localchat.NewWorker(svc, localchat.ClientPublisher(client)).Run(ctx)
+```
 
 ## Approvals
 
