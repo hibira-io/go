@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.4.0
 
 - New package `localchat` (Preview): customer-managed chat that stores conversations, members, messages, read receipts and reactions in your own database through `database/sql` (SQLite, PostgreSQL, MySQL/MariaDB), serves the Hibira Chat spec v1.1 routes for `@hibira-io/chat-ui`, and publishes hint-only events (`seq`, `rev`, user IDs) through a transactional outbox with leases, backoff and a dead letter. No new dependency in the core module.
 - Live Chat's widget script now loads from `https://api.hibira.io/live-chat/w/v1.js`, Live Chat's new address. The old `https://chat.hibira.io/w/v1.js` keeps working; sites with a Content Security Policy should allow `https://api.hibira.io`.
