@@ -21,3 +21,70 @@ jobs:
       - run: test -z "$(gofmt -l .)"
       - run: go vet ./...
       - run: go test -race ./...
+
+  localchat:
+    # Customer-managed chat against real databases: the Go outbox and
+    # concurrency tests, then the shared HTTP conformance suite from
+    # hibira-io/chat-ui on SQLite, PostgreSQL and MySQL.
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: chat
+          POSTGRES_PASSWORD: chat
+          POSTGRES_DB: chat
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U chat" --health-interval 5s --health-timeout 5s --health-retries 10
+      mysql:
+        image: mysql:8.4
+        env:
+          MYSQL_ROOT_PASSWORD: chat
+          MYSQL_DATABASE: chat
+          MYSQL_USER: chat
+          MYSQL_PASSWORD: chat
+        ports: ["3306:3306"]
+        options: >-
+          --health-cmd "mysqladmin ping -h 127.0.0.1 -pchat" --health-interval 5s --health-timeout 5s --health-retries 20
+    env:
+      PG_URL: postgres://chat:chat@127.0.0.1:5432/chat
+      MYSQL_URL: mysql://chat:chat@tcp(127.0.0.1:3306)/chat
+    defaults:
+      run:
+        working-directory: localchat/conformance
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version: "stable"
+          cache-dependency-path: localchat/conformance/go.sum
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: "22"
+      - run: test -z "$(gofmt -l .)"
+      - run: go vet ./...
+      - name: Outbox and concurrency tests
+        run: LOCALCHAT_DATABASES="sqlite::memory:,$PG_URL,$MYSQL_URL" go test -race -count=1 ./...
+      - name: Fetch the shared conformance suite
+        working-directory: .
+        run: |
+          git clone --depth 1 https://github.com/hibira-io/chat-ui.git /tmp/chat-ui
+          if [ ! -f /tmp/chat-ui/spec/conformance/conformance.test.mjs ]; then
+            # spec v1.1 not merged yet: use its pull request branch
+            git -C /tmp/chat-ui fetch --depth 1 origin claude/project-thread-48u3zc
+            git -C /tmp/chat-ui checkout FETCH_HEAD
+          fi
+      - run: go build -o /tmp/lcserver ./server
+      - name: Conformance suite on SQLite, PostgreSQL and MySQL
+        run: |
+          for url in "sqlite:/tmp/conformance.db" "$PG_URL" "$MYSQL_URL"; do
+            echo "::group::$url"
+            rm -f /tmp/conformance.db*
+            DATABASE_URL="$url" ADDR=127.0.0.1:8090 /tmp/lcserver & pid=$!
+            for i in $(seq 1 50); do curl -s -o /dev/null http://127.0.0.1:8090/api/chat/me && break; sleep 0.2; done
+            CHAT_BASE_URL=http://127.0.0.1:8090/api/chat CHAT_TOKEN_A=token-a CHAT_TOKEN_B=token-b CHAT_TOKEN_C=token-c CHAT_TOKEN_T=token-t \
+              CHAT_AUTH_URL=http://127.0.0.1:8090/broadcasting/auth node --test /tmp/chat-ui/spec/conformance/conformance.test.mjs
+            kill $pid; wait $pid 2>/dev/null || true
+            echo "::endgroup::"
+          done
